@@ -9,7 +9,7 @@ import { loadOpenings, openingForLine, translateOpening } from '../chess/opening
 import { addActivity } from '../lib/store';
 import type { Shape } from '../board/Board';
 import { FigMove } from '../lib/text';
-import { IconCpu, IconFirst, IconLast, IconLeft, IconRight } from '../components/Icons';
+import { IconCpu, IconFirst, IconLast, IconLeft, IconRight, IconUndo } from '../components/Icons';
 import { showToast } from '../lib/toast';
 
 const GOAL_TEXT: Record<string, string> = {
@@ -61,6 +61,12 @@ export default function Analysis(props: { fen: string | null; pgn: string | null
   const chess = useMemo(() => new Chess(fen), [fen]);
   const turn = chess.turn();
   const thinking = useRef(false);
+  // geração da posição: muda a cada lance, volta ou navegação; respostas atrasadas do motor são descartadas
+  const gen = useRef(0);
+  const [, force] = useState(0);
+  useEffect(() => {
+    gen.current++;
+  }, [cursor, moves]);
 
   useEffect(() => {
     const c = new Chess(startFen);
@@ -135,9 +141,14 @@ export default function Analysis(props: { fen: string | null; pgn: string | null
     if (!playColor || result || chess.isGameOver() || turn === playColor || thinking.current) return;
     if (cursor !== moves.length) return;
     thinking.current = true;
+    const g = gen.current;
     const t = window.setTimeout(async () => {
       const best = await engine.bestMove(fen, { movetime: 650, skill: level });
       thinking.current = false;
+      if (g !== gen.current) {
+        force((x) => x + 1);
+        return;
+      }
       if (!best) return;
       const c = new Chess(fen);
       try {
@@ -160,8 +171,21 @@ export default function Analysis(props: { fen: string | null; pgn: string | null
     } catch {
       return;
     }
+    // jogando contra o computador a partir de um lance anterior = voltar a jogada
+    if (playColor && cursor < moves.length) setResult(null);
     push(m);
     if (playColor) checkGoal(c, m, true, cursor + 1);
+  };
+
+  /** Volta a jogada: desfaz o seu último lance (e a resposta do computador). */
+  const undo = () => {
+    const turnAtIdx = (n: number) => new Chess(n === 0 ? startFen : moves[n - 1].after).turn();
+    let n = Math.min(cursor, moves.length) - 1;
+    while (n > 0 && turnAtIdx(n) !== playColor) n--;
+    n = Math.max(0, n);
+    setMoves(moves.slice(0, n));
+    setCursor(n);
+    setResult(null);
   };
 
   useEffect(() => {
@@ -177,7 +201,7 @@ export default function Analysis(props: { fen: string | null; pgn: string | null
   const best = lines[0];
   const evaluation: EvalInfo | null = best ? { cp: best.cp, mate: best.mate } : null;
   const shapes: Shape[] = best?.pv[0] ? [{ orig: best.pv[0].slice(0, 2), dest: best.pv[0].slice(2, 4), brush: 'blue' }] : [];
-  const canMove = !playColor || (turn === playColor && !result && cursor === moves.length);
+  const canMove = !playColor || (turn === playColor && (cursor < moves.length || !result));
 
   const load = () => {
     const t = text.trim();
@@ -342,7 +366,24 @@ export default function Analysis(props: { fen: string | null; pgn: string | null
             </div>
           </details>
         </div>
-        <div className="panel-foot">
+        <div className="panel-foot" style={{ flexWrap: 'wrap' }}>
+          {playColor && (
+            <div className="row" style={{ flex: '1 1 100%', gap: 8 }}>
+              <button className="btn btn-small" style={{ flex: 1 }} onClick={undo} disabled={moves.length === 0} title="Desfaz o seu último lance">
+                <IconUndo width={18} height={18} /> Voltar a jogada
+              </button>
+              <button
+                className="btn btn-small"
+                onClick={() => {
+                  setMoves([]);
+                  setCursor(0);
+                  setResult(null);
+                }}
+              >
+                Recomeçar
+              </button>
+            </div>
+          )}
           <div className="nav-controls" style={{ flex: 1 }}>
             <button className="btn btn-small" onClick={() => setCursor(0)}>
               <IconFirst width={18} height={18} />
@@ -356,18 +397,6 @@ export default function Analysis(props: { fen: string | null; pgn: string | null
             <button className="btn btn-small" onClick={() => setCursor(moves.length)}>
               <IconLast width={18} height={18} />
             </button>
-            {props.play && (
-              <button
-                className="btn btn-small"
-                onClick={() => {
-                  setMoves([]);
-                  setCursor(0);
-                  setResult(null);
-                }}
-              >
-                Recomeçar
-              </button>
-            )}
           </div>
         </div>
       </div>

@@ -1,13 +1,17 @@
-import { useMemo } from 'react';
-import { PLAN, lessonById, gameById, planItemHref, planItemTitle } from '../content';
-import type { PlanItem } from '../content/types';
+import { useMemo, type CSSProperties } from 'react';
+import { lessonById, planItemHref, planItemTitle } from '../content';
 import { SCHOOL_NAMES } from '../content/types';
 import { useProgress, streakDays, today } from '../lib/store';
 import { isDue } from '../lib/srs';
 import { navigate } from '../lib/router';
-import { IconFire, IconPuzzle, IconBook, IconPlan, IconTrophy, IconRight } from '../components/Icons';
+import { IconFire, IconPuzzle, IconBook, IconRight, IconPlay } from '../components/Icons';
 import { PieceIcon, RichText } from '../lib/text';
 import type { Progress } from '../lib/progress-model';
+import { TRAIL, TOTAL_DAYS, KIND_LABEL, currentTrailDay, dayDone, itemDone, nextStep } from '../lib/trail';
+import { Trail } from '../components/Trail';
+import { SCHOOL_COLOR, SCHOOL_SCENE, SCHOOL_SHADOW, TrophyScene } from '../components/Illustrations';
+
+export { itemDone, currentDay } from '../lib/trail';
 
 const TIPS = [
   'Antes de cada lance: **Xeques, Capturas e Ameaças** — as suas e as do adversário.',
@@ -30,22 +34,6 @@ const TIPS = [
   'Contra um gambito, devolver o peão para desenvolver costuma ser o melhor.',
 ];
 
-export function itemDone(p: Progress, it: PlanItem) {
-  if (it.type === 'lesson') return !!p.lessons[it.id]?.done;
-  if (it.type === 'game') return !!p.lessons[`game:${it.id}`]?.done;
-  return false;
-}
-
-export function currentDay(p: Progress) {
-  for (const m of PLAN)
-    for (let i = 0; i < m.days.length; i++) {
-      const d = m.days[i];
-      const main = d.items.filter((it) => it.type === 'lesson' || it.type === 'game');
-      if (main.some((it) => !itemDone(p, it))) return { module: m, index: i, day: d };
-    }
-  return null;
-}
-
 export default function Today() {
   const p = useProgress((s) => s);
   const streak = streakDays(p);
@@ -53,13 +41,13 @@ export default function Today() {
   const due = useMemo(() => Object.values(p.cards).filter((c) => isDue(c)), [p.cards]);
   const dueLines = due.filter((c) => c.id.startsWith('line:')).length;
   const duePuzzles = due.filter((c) => c.id.startsWith('puz:')).length;
-  const cur = currentDay(p);
+  const cur = currentTrailDay(p);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
   const tip = TIPS[new Date().getDate() % TIPS.length];
-  const dayNumber = cur ? PLAN.slice(0, PLAN.indexOf(cur.module)).reduce((a, m) => a + m.days.length, 0) + cur.index + 1 : null;
-  const totalDays = PLAN.reduce((a, m) => a + m.days.length, 0);
   const warmup = Math.max(3, Math.round(p.settings.sessionMinutes / 6));
+  const ci = cur ? cur.i : TOTAL_DAYS - 1;
+  const extras = cur ? cur.day.items.filter((it) => it.type === 'puzzles' || it.type === 'drill') : [];
 
   return (
     <div style={{ maxWidth: 920 }}>
@@ -68,13 +56,7 @@ export default function Today() {
           <div style={{ flex: 1 }}>
             <h1 style={{ marginBottom: 4 }}>{hello}!</h1>
             <div className="text-2">
-              {dayNumber ? (
-                <>
-                  Dia <b>{dayNumber}</b> de {totalDays} do plano · {SCHOOL_NAMES[cur!.module.school]}
-                </>
-              ) : (
-                'Você concluiu o plano inteiro! Continue com puzzles, revisões e partidas.'
-              )}
+              {cur ? 'Seu próximo passo na trilha está logo abaixo.' : 'Você concluiu a trilha inteira! Continue com puzzles, revisões e partidas.'}
             </div>
           </div>
           <div className="row" style={{ gap: 14 }}>
@@ -102,7 +84,19 @@ export default function Today() {
         )}
       </div>
 
-      <div className="section-title">Sessão de hoje</div>
+      <StartCard p={p} />
+
+      <div className="row" style={{ margin: '22px 0 0' }}>
+        <div className="section-title" style={{ margin: 0, flex: 1 }}>
+          Sua trilha
+        </div>
+        <a href="#/plano" className="small bold" style={{ color: 'var(--green-2)' }}>
+          Ver a trilha completa
+        </a>
+      </div>
+      <Trail from={Math.max(0, ci - 1)} to={Math.min(TOTAL_DAYS - 1, ci + 3)} banners={false} />
+
+      <div className="section-title">Treino extra de hoje</div>
       <div className="grid" style={{ gap: 8 }}>
         <SessionCard
           icon={<IconPuzzle />}
@@ -132,50 +126,15 @@ export default function Today() {
             onClick={() => navigate('/puzzles?fonte=revisao')}
           />
         )}
-        {cur &&
-          cur.day.items.map((it, i) => (
-            <SessionCard
-              key={i}
-              icon={it.type === 'game' ? <IconTrophy /> : it.type === 'lesson' ? <IconPlan /> : <IconPuzzle />}
-              title={(it.type === 'game' ? 'Partida: ' : it.type === 'lesson' ? 'Lição: ' : '') + planItemTitle(it)}
-              sub={
-                it.type === 'lesson'
-                  ? lessonById.get(it.id)?.summary
-                  : it.type === 'game'
-                    ? gameById.get(it.id)?.summary
-                    : it.type === 'drill'
-                      ? 'Fixe as linhas da lição na memória'
-                      : 'Puzzles do tema'
-              }
-              done={itemDone(p, it)}
-              onClick={() => navigate(planItemHref(it))}
-            />
-          ))}
-      </div>
-
-      <div className="section-title">Progresso no plano</div>
-      <div className="grid grid-2">
-        {PLAN.map((m) => {
-          const items = m.days.flatMap((d) => d.items.filter((it) => it.type === 'lesson' || it.type === 'game'));
-          const done = items.filter((it) => itemDone(p, it)).length;
-          return (
-            <a key={m.id} className="card" href="#/plano" style={{ display: 'block' }}>
-              <div className="row">
-                <span className={'pill ' + m.school}>{SCHOOL_NAMES[m.school]}</span>
-                <span className="spacer" />
-                <span className="small muted">
-                  {done}/{items.length}
-                </span>
-              </div>
-              <div className="bold mt" style={{ marginTop: 8 }}>
-                {m.title.replace(/^Módulo \d — /, '')}
-              </div>
-              <div className="progress-bar mt" style={{ marginTop: 8 }}>
-                <div style={{ width: `${(done / Math.max(1, items.length)) * 100}%` }} />
-              </div>
-            </a>
-          );
-        })}
+        {extras.map((it, i) => (
+          <SessionCard
+            key={i}
+            icon={it.type === 'drill' ? <IconBook /> : <IconPuzzle />}
+            title={planItemTitle(it)}
+            sub={`Extra do dia ${cur!.n}: ${it.type === 'drill' ? 'fixe as linhas da lição na memória' : 'puzzles para praticar o tema'}`}
+            onClick={() => navigate(planItemHref(it))}
+          />
+        ))}
       </div>
 
       <div className="section-title">Dica do dia</div>
@@ -188,6 +147,56 @@ export default function Today() {
         </div>
       </div>
       <InstallHint />
+    </div>
+  );
+}
+
+/** O grande botão "Iniciar": leva direto ao próximo passo da trilha. */
+function StartCard({ p }: { p: Progress }) {
+  const step = nextStep(p);
+  const doneDays = TRAIL.filter((d) => dayDone(p, d)).length;
+  if (!step)
+    return (
+      <div className="start-card" style={{ '--sc': '#e3a72b', '--sc-sh': '#9c6d0f' } as CSSProperties}>
+        <TrophyScene className="start-art" />
+        <div>
+          <div className="start-k">Trilha concluída</div>
+          <h2>Você passou pelas três escolas!</h2>
+          <div className="text-2 small">Agora o treino é contínuo: puzzles, revisões e as suas próprias partidas.</div>
+          <button className="btn btn-primary btn-start" onClick={() => navigate('/puzzles')}>
+            <IconPlay width={22} height={22} /> TREINAR
+          </button>
+        </div>
+      </div>
+    );
+  const m = step.day.module;
+  const Scene = SCHOOL_SCENE[m.school];
+  const kind = step.item.type === 'game' ? KIND_LABEL.game : step.item.type === 'lesson' ? KIND_LABEL[lessonById.get(step.item.id)?.kind ?? 'principios'] : '';
+  const doneInDay = step.day.main.filter((it) => itemDone(p, it)).length;
+  return (
+    <div className="start-card" style={{ '--sc': SCHOOL_COLOR[m.school], '--sc-sh': SCHOOL_SHADOW[m.school] } as CSSProperties}>
+      <Scene className="start-art" />
+      <div>
+        <div className="start-k">
+          Dia {step.day.n} de {TOTAL_DAYS} · {SCHOOL_NAMES[m.school]}
+        </div>
+        <h2>{step.day.day.title}</h2>
+        <div className="text-2 small">
+          {kind}: <b>{step.title}</b>
+          {step.day.main.length > 1 && ` · ${doneInDay} de ${step.day.main.length} feitos hoje`}
+        </div>
+        <button className="btn btn-primary btn-start" onClick={() => navigate(step.href)}>
+          <IconPlay width={22} height={22} /> {step.started ? 'CONTINUAR' : 'INICIAR'}
+        </button>
+      </div>
+      <div className="start-prog">
+        <div className="progress-bar">
+          <div style={{ width: `${(doneDays / TOTAL_DAYS) * 100}%` }} />
+        </div>
+        <span className="tiny text-2">
+          {doneDays}/{TOTAL_DAYS} dias da trilha
+        </span>
+      </div>
     </div>
   );
 }

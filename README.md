@@ -16,15 +16,15 @@ Tudo é ensinado num tabuleiro que funciona como o do Chess.com. O treinador fal
 
 | Área | O que você faz |
 |---|---|
-| **Hoje** | A tarefa do dia do plano, as revisões pendentes e a sua sequência de dias |
-| **Plano de estudos** | 43 dias em 4 módulos (veja abaixo), com partidas de mestres intercaladas |
+| **Hoje** | O botão **Iniciar**, que leva direto ao próximo passo da trilha, os próximos dias, as revisões pendentes e a sua sequência de dias |
+| **Trilha** | O plano de estudos desenhado como um caminho ilustrado: 43 dias em 4 módulos (veja abaixo), com partidas de mestres intercaladas e uma medalha no fim de cada escola. Também pode ser vista como lista |
 | **Aberturas** | 20 lições de aberturas e defesas, o seu repertório (brancas, pretas contra 1.e4 e contra 1.d4) e uma enciclopédia com **3.865 nomes** de aberturas |
 | **Explorador** | Você joga os lances e ele mostra o nome da abertura e as continuações conhecidas |
-| **Treino de linhas** | Repetição espaçada, no estilo Chessable/"Drill" do Chess.com: o que você erra volta antes |
+| **Treino de linhas** | Repetição espaçada, no estilo Chessable/"Drill" do Chess.com: o que você erra volta antes. Com ◀ ▶ você volta e avança nos lances e pode refazer a linha a partir de qualquer ponto |
 | **Táticas** | 7 lições (garfo, cravada e espeto, ataque descoberto, remoção do defensor, padrões de mate, combinações e armadilhas de abertura), 32 puzzles próprios conferidos com o Stockfish e até 250 mil puzzles do Lichess, com rating que sobe e desce |
 | **Finais** | Mates básicos, oposição, regra do quadrado, Lucena e Philidor, e prática contra o computador ("dê mate", "promova", "segure o empate") |
 | **Partidas** | 11 partidas clássicas comentadas, com o modo **"Adivinhe o lance"** |
-| **Análise** | Stockfish 19 no navegador (funciona offline), com barra de avaliação, 3 linhas e seta do melhor lance. Você pode jogar contra o computador e importar FEN/PGN |
+| **Análise** | Stockfish 19 no navegador (funciona offline), com barra de avaliação, 3 linhas e seta do melhor lance. Você pode jogar contra o computador (com **Voltar a jogada**) e importar FEN/PGN |
 | **Perfil** | Importa suas partidas do Chess.com, mostra **as aberturas em que você mais perde** e a lição que resolve isso, e tem o **"Aprenda com seus erros"**, que transforma os seus erros graves em puzzles |
 
 ### O tabuleiro (fiel ao Chess.com)
@@ -33,7 +33,7 @@ Tudo é ensinado num tabuleiro que funciona como o do Chess.com. O treinador fal
 - **Desenhar:** botão direito + arrastar faz uma seta (a do cavalo sai em "L"). Botão direito numa casa marca a casa. Segure **Shift** para verde, **Ctrl** para azul e **Alt** para amarelo. Um clique esquerdo limpa tudo.
 - **No celular:** toque no ✏️ embaixo do tabuleiro para desenhar com o dedo.
 - **Durante o jogo:** a promoção abre em coluna para escolher a peça, e cada lance ganha um ícone de avaliação (✓ correto, ✗ errado, !! brilhante, ?? capivarada). Tem sons e animações.
-- **Atalhos:** **F** vira o tabuleiro e **← →** andam pelos lances.
+- **Atalhos:** **F** vira o tabuleiro e **← →** andam pelos lances (também nos treinos e na solução dos puzzles).
 - **Tema:** o marrom do Chess.com, com coordenadas nos cantos e destaque amarelo do último lance.
 
 ### O plano: as três escolas

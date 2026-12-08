@@ -8,6 +8,8 @@ import { checkSquare, destsOf, parseMoves, START_FEN } from '../chess/util';
 import { playSound, soundForMove } from '../board/sounds';
 import { addActivity, updateProgress, useProgress } from '../lib/store';
 import { navigate } from '../lib/router';
+import { inTrail } from '../lib/trail';
+import { ContinueTrail } from '../components/Trail';
 import type { Badge, Shape } from '../board/Board';
 import { RichText, PieceIcon, parseShapes } from '../lib/text';
 import { IconBack, IconFirst, IconLast, IconLeft, IconRight, IconPlay, IconBulb } from '../components/Icons';
@@ -247,6 +249,7 @@ function Viewer({ game }: { game: MasterGame }) {
               )}
             </div>
           </div>
+          {ply === moves.length && inTrail('game', game.id) && <ContinueTrail />}
           {ply === moves.length && game.lessons?.length ? (
             <div className="card mt small" style={{ background: '#2e2c29' }}>
               <b>Estude também:</b>{' '}
