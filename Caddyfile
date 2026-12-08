@@ -1,0 +1,6 @@
+# O Caddy obtém e renova o certificado HTTPS sozinho.
+# O PWA (instalar na tela inicial, funcionar offline) exige HTTPS.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}

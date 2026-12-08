@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/*.db
+data/*.db-*
+data/puzzles/
+data/tmp/
+public/engine/
+.env
+*.log
+.DS_Store
