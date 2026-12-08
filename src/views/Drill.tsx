@@ -9,8 +9,9 @@ import { addActivity, getProgress, updateProgress, useProgress } from '../lib/st
 import { newCard, review, isDue, describeInterval } from '../lib/srs';
 import { navigate } from '../lib/router';
 import type { Badge, Shape } from '../board/Board';
-import { FigMove, PieceIcon } from '../lib/text';
-import { IconBack, IconBulb } from '../components/Icons';
+import { PieceIcon } from '../lib/text';
+import { IconBack, IconBulb, IconFirst, IconLast, IconLeft, IconRight } from '../components/Icons';
+import { MoveList } from '../components/MoveList';
 import { loadOpenings, openingForLine, translateOpening } from '../chess/openings';
 
 interface Item {
@@ -113,49 +114,68 @@ function DrillLineRun({ item, pos, total, next, onExit }: { item: Item; pos: num
   }, [item]);
   const startFen = item.line.fen ?? START_FEN;
   const userColor = item.line.side;
-  const [ply, setPly] = useState(0); // lances já jogados
-  const [fen, setFen] = useState(startFen);
-  const [last, setLast] = useState<[string, string] | null>(null);
+  const [ply, setPly] = useState(0); // lances da linha já jogados
+  const [view, setView] = useState<number | null>(null); // lance em revisão (null = posição atual)
+  const [tick, setTick] = useState(0);
+  const [flash, setFlash] = useState<{ fen: string; last: [string, string] } | null>(null); // lance errado, mostrado por um instante
   const [badges, setBadges] = useState<Badge[]>([]);
   const [mistakes, setMistakes] = useState(0);
   const [hint, setHint] = useState(0);
   const [stepMistakes, setStepMistakes] = useState(0);
   const [done, setDone] = useState<{ ivl: string } | null>(null);
+  const graded = useRef<string | null>(null); // a revisão (repetição espaçada) só é registrada uma vez
   const [opening, setOpening] = useState<string | null>(null);
   const timers = useRef<number[]>([]);
+  const oppTimer = useRef<number | null>(null);
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(
+    () => () => {
+      timers.current.forEach(clearTimeout);
+      if (oppTimer.current) clearTimeout(oppTimer.current);
+    },
+    [],
+  );
 
-  const turnAt = (n: number) => new Chess(n === 0 ? startFen : sans[n - 1].after).turn();
+  const fenAt = (n: number) => (n === 0 ? startFen : sans[n - 1].after);
+  const lastAt = (n: number): [string, string] | null => (n === 0 ? null : [sans[n - 1].from, sans[n - 1].to]);
+  const turnAt = (n: number) => new Chess(fenAt(n)).turn();
+  const at = view ?? ply; // posição mostrada no tabuleiro
+  const reviewing = view !== null;
 
   // joga automaticamente os lances do adversário
   useEffect(() => {
+    if (oppTimer.current) clearTimeout(oppTimer.current);
     if (done) return;
     if (ply >= sans.length) {
       finish();
       return;
     }
     if (turnAt(ply) !== userColor) {
-      later(ply === 0 ? 500 : 380, () => {
-        const m = sans[ply];
-        setFen(m.after);
-        setLast([m.from, m.to]);
-        setBadges([]);
-        playSound(soundForMove(m));
-        setPly(ply + 1);
-      });
+      oppTimer.current = window.setTimeout(
+        () => {
+          oppTimer.current = null;
+          setBadges([]);
+          playSound(soundForMove(sans[ply]));
+          setPly(ply + 1);
+        },
+        ply === 0 ? 500 : 380,
+      );
     }
-  }, [ply]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ply, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void loadOpenings().then(() => {
-      const fens = [startFen, ...sans.slice(0, ply).map((m) => m.after)];
+      const fens = [startFen, ...sans.slice(0, at).map((m) => m.after)];
       const o = openingForLine(fens);
       setOpening(o ? `${o.eco} · ${translateOpening(o.name)}` : null);
     });
-  }, [ply, sans, startFen]);
+  }, [at, sans, startFen]);
 
   const finish = () => {
+    if (graded.current !== null) {
+      setDone({ ivl: graded.current });
+      return;
+    }
     const q = mistakes === 0 ? (hint > 0 ? 4 : 5) : mistakes === 1 ? 3 : 1;
     let ivl = '';
     updateProgress((p) => {
@@ -166,63 +186,115 @@ function DrillLineRun({ item, pos, total, next, onExit }: { item: Item; pos: num
     });
     addActivity('drills', 4 + (mistakes === 0 ? 4 : 0));
     playSound(mistakes === 0 ? 'correct' : 'notify');
-    setDone({ ivl: q >= 3 ? ivl : 'daqui a 10 minutos' });
+    graded.current = q >= 3 ? ivl : 'daqui a 10 minutos';
+    setDone({ ivl: graded.current });
   };
 
-  const expected = sans[ply];
+  const expected = sans[at];
+  const canPlay = !flash && !!expected && turnAt(at) === userColor;
+
   const onMove = (o: string, d: string, pr?: string) => {
-    if (!expected || turnAt(ply) !== userColor || done) return;
-    const c = new Chess(fen);
+    if (!canPlay) return;
+    const c = new Chess(fenAt(at));
     let m;
     try {
       m = c.move({ from: o, to: d, promotion: pr });
     } catch {
-      setFen(fen);
+      setTick((t) => t + 1);
       return;
     }
     if (m.san === expected.san) {
-      setFen(m.after);
-      setLast([m.from, m.to]);
+      // certo: se estava revendo, a linha continua a partir daqui (os lances seguintes são refeitos)
       setBadges([{ square: m.to, kind: 'correct' }]);
       playSound(soundForMove(m));
       setHint(0);
       setStepMistakes(0);
-      setPly(ply + 1);
+      setView(null);
+      setDone(null);
+      setPly(at + 1);
+      setTick((t) => t + 1);
     } else {
-      setFen(m.after);
-      setLast([m.from, m.to]);
+      setFlash({ fen: m.after, last: [m.from, m.to] });
       setBadges([{ square: m.to, kind: 'incorrect' }]);
       playSound('incorrect');
-      setMistakes((x) => x + 1);
+      if (graded.current === null) setMistakes((x) => x + 1);
       const sm = stepMistakes + 1;
       setStepMistakes(sm);
       if (sm >= 2) setHint(2);
-      const prevFen = fen;
-      const prevLast = last;
       later(650, () => {
-        setFen(prevFen);
-        setLast(prevLast);
+        setFlash(null);
         setBadges([]);
       });
     }
   };
 
-  const chess = useMemo(() => new Chess(fen), [fen]);
-  const userTurn = !done && expected && turnAt(ply) === userColor;
+  /** Navegação: ⏮ ◀ ▶ ⏭ (só até o último lance já jogado). */
+  const goTo = (n: number) => {
+    const v = Math.max(0, Math.min(ply, n));
+    if (v === at) return;
+    if (v === at + 1) playSound(soundForMove(sans[at]));
+    setFlash(null);
+    setBadges([]);
+    setHint(0);
+    setStepMistakes(0);
+    setView(v >= ply ? null : v);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft') goTo(at - 1);
+      else if (e.key === 'ArrowRight') goTo(at + 1);
+      else if (e.key === 'Home') goTo(0);
+      else if (e.key === 'End') goTo(ply);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const shownFen = flash?.fen ?? fenAt(at);
+  const chess = useMemo(() => new Chess(shownFen), [shownFen]);
   const shapes: Shape[] = [];
-  if (userTurn && hint >= 1) shapes.push({ orig: expected.from, brush: 'green' });
-  if (userTurn && hint >= 2) shapes.push({ orig: expected.from, dest: expected.to, brush: 'green' });
+  if (canPlay && hint >= 1) shapes.push({ orig: expected.from, brush: 'green' });
+  if (canPlay && hint >= 2) shapes.push({ orig: expected.from, dest: expected.to, brush: 'green' });
   const card = getProgress().cards[item.cardId];
+  const startChess = new Chess(startFen);
+  const status = reviewing
+    ? canPlay
+      ? 'Revendo: jogue o lance daqui para refazer a linha a partir deste ponto'
+      : 'Revendo a linha: avance com ▶ ou volte ao lance atual com ⏭'
+    : canPlay
+      ? 'Sua vez: jogue o lance da linha'
+      : 'Aguarde o lance do adversário…';
+
+  const nav = (
+    <div className="nav-controls" style={{ flex: 1 }}>
+      <button className="btn btn-small" onClick={() => goTo(0)} disabled={at === 0} title="Início (Home)" aria-label="Início">
+        <IconFirst width={18} height={18} />
+      </button>
+      <button className="btn btn-small" onClick={() => goTo(at - 1)} disabled={at === 0} title="Voltar um lance (←)" aria-label="Voltar um lance">
+        <IconLeft width={18} height={18} />
+      </button>
+      <button className="btn btn-small" onClick={() => goTo(at + 1)} disabled={at >= ply} title="Avançar um lance (→)" aria-label="Avançar um lance">
+        <IconRight width={18} height={18} />
+      </button>
+      <button className="btn btn-small" onClick={() => goTo(ply)} disabled={at >= ply} title="Lance atual (End)" aria-label="Lance atual">
+        <IconLast width={18} height={18} />
+      </button>
+    </div>
+  );
 
   return (
     <div className="study">
       <div>
         <BoardArea
-          fen={fen}
+          fen={shownFen}
           orientation={userColor === 'w' ? 'white' : 'black'}
-          movable={userTurn ? (userColor === 'w' ? 'white' : 'black') : null}
-          dests={userTurn ? destsOf(chess) : undefined}
-          lastMove={last}
+          movable={canPlay ? (userColor === 'w' ? 'white' : 'black') : null}
+          dests={canPlay ? destsOf(chess) : undefined}
+          lastMove={flash?.last ?? lastAt(at)}
           check={checkSquare(chess)}
           badges={badges}
           shapes={shapes}
@@ -249,11 +321,12 @@ function DrillLineRun({ item, pos, total, next, onExit }: { item: Item; pos: num
           </div>
         </div>
         <div className="panel-body">
-          {done ? (
+          {done && !reviewing ? (
             <div className="lesson-complete">
               <div className="big">{mistakes === 0 ? '🎯' : '📚'}</div>
               <h2>{mistakes === 0 ? 'Linha perfeita!' : `Linha concluída com ${mistakes} erro(s)`}</h2>
               <p className="text-2">Próxima revisão: {done.ivl}.</p>
+              <p className="small muted">Use ◀ para rever a linha ou refazer um lance.</p>
               <div className="grid" style={{ gap: 8 }}>
                 {next && (
                   <button className="btn btn-primary btn-block" onClick={next}>
@@ -268,38 +341,34 @@ function DrillLineRun({ item, pos, total, next, onExit }: { item: Item; pos: num
           ) : (
             <>
               <div className="your-turn" style={{ marginTop: 0 }}>
-                <span className={'turn-dot ' + userColor} />
-                {userTurn ? 'Sua vez: jogue o lance da linha' : 'Aguarde o lance do adversário…'}
+                <span className={'turn-dot ' + (reviewing ? turnAt(at) : userColor)} />
+                {status}
               </div>
-              <div className="small mt" style={{ lineHeight: 1.9 }}>
-                {sans.slice(0, ply).map((m, i) => (
-                  <span key={i}>
-                    {(() => {
-                      const startBlack = new Chess(startFen).turn() === 'b';
-                      const idx = i + (startBlack ? 1 : 0);
-                      return idx % 2 === 0 ? <span className="muted">{Math.floor(idx / 2) + 1}. </span> : null;
-                    })()}
-                    <FigMove san={m.san} />{' '}
-                  </span>
-                ))}
-                {userTurn && <span className="muted">?</span>}
-              </div>
+              {ply > 0 && (
+                <MoveList
+                  sans={sans.slice(0, ply).map((m) => m.san)}
+                  ply={at}
+                  onSelect={(n) => goTo(n)}
+                  startBlack={startChess.turn() === 'b'}
+                  startNumber={startChess.moveNumber()}
+                />
+              )}
               {mistakes > 0 && <div className="small muted mt">Erros nesta linha: {mistakes}</div>}
               {card && <div className="tiny muted mt">Revisões: {card.reps} · intervalo atual: {card.ivl} dia(s)</div>}
+              <button className="btn btn-small btn-ghost mt" style={{ paddingLeft: 0 }} onClick={() => navigate(`/licao/${item.lesson.id}`)}>
+                Ver a lição
+              </button>
             </>
           )}
         </div>
-        {!done && (
-          <div className="panel-foot">
-            <button className="btn btn-small" disabled={!userTurn} onClick={() => setHint(Math.min(2, hint + 1))}>
+        <div className="panel-foot">
+          {!(done && !reviewing) && (
+            <button className="btn btn-small" disabled={!canPlay} onClick={() => setHint(Math.min(2, hint + 1))}>
               <IconBulb width={18} height={18} /> Dica
             </button>
-            <span className="spacer" />
-            <button className="btn btn-small btn-ghost" onClick={() => navigate(`/licao/${item.lesson.id}`)}>
-              Ver a lição
-            </button>
-          </div>
-        )}
+          )}
+          {nav}
+        </div>
       </div>
     </div>
   );

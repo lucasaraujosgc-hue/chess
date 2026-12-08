@@ -21,7 +21,7 @@ const DevBoard = lazy(() => import('./views/DevBoard'));
 
 const NAV: { href: string; label: string; short: string; icon: ReactNode; match: string[]; mobile?: boolean }[] = [
   { href: '#/', label: 'Hoje', short: 'Hoje', icon: <IconHome />, match: [''], mobile: true },
-  { href: '#/plano', label: 'Plano de estudos', short: 'Plano', icon: <IconPlan />, match: ['plano', 'licao'], mobile: true },
+  { href: '#/plano', label: 'Trilha de estudos', short: 'Trilha', icon: <IconPlan />, match: ['plano', 'trilha', 'licao'], mobile: true },
   { href: '#/aberturas', label: 'Aberturas', short: 'Aberturas', icon: <IconBook />, match: ['aberturas', 'explorador', 'treino'], mobile: true },
   { href: '#/taticas', label: 'Táticas', short: 'Táticas', icon: <IconPuzzle />, match: ['taticas', 'puzzles'], mobile: true },
   { href: '#/finais', label: 'Finais', short: 'Finais', icon: <IconKing />, match: ['finais'] },
@@ -50,6 +50,7 @@ export default function App() {
       page = <Today />;
       break;
     case 'plano':
+    case 'trilha':
       page = <Plan />;
       break;
     case 'licao':

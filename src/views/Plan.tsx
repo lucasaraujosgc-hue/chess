@@ -1,24 +1,59 @@
+import { useState } from 'react';
 import { PLAN, planItemHref, planItemTitle } from '../content';
 import { SCHOOL_NAMES } from '../content/types';
 import { useProgress } from '../lib/store';
-import { itemDone, currentDay } from './Today';
+import { itemDone, currentDay } from '../lib/trail';
 import { navigate } from '../lib/router';
 import { IconPlan, IconTrophy, IconPuzzle, IconBook } from '../components/Icons';
+import { Trail } from '../components/Trail';
+
+const VIEW_KEY = 'academia.trilha.vista';
 
 export default function Plan() {
+  const [view, setView] = useState<'trilha' | 'lista'>(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'lista' ? 'lista' : 'trilha';
+    } catch {
+      return 'trilha';
+    }
+  });
+  const choose = (v: 'trilha' | 'lista') => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* armazenamento indisponível */
+    }
+  };
+  return (
+    <div style={{ maxWidth: 920 }}>
+      <div className="page-title" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <h1 style={{ flex: 1 }}>Trilha de estudos</h1>
+        <div className="seg-toggle" role="tablist">
+          <button className={view === 'trilha' ? 'on' : ''} onClick={() => choose('trilha')}>
+            Trilha
+          </button>
+          <button className={view === 'lista' ? 'on' : ''} onClick={() => choose('lista')}>
+            Lista
+          </button>
+        </div>
+      </div>
+      <p className="text-2" style={{ marginTop: 0 }}>
+        Siga o caminho: os <b>Fundamentos</b> e as três grandes escolas do xadrez — <b>Clássica</b>, <b>Hipermoderna</b> e <b>Soviética</b>.
+        Cada parada é um dia de estudo (15 a 40 minutos). Toque em <b>Iniciar</b> no ponto onde você está, ou em qualquer parada para ver o que
+        tem nela.
+      </p>
+      {view === 'trilha' ? <Trail autoScroll /> : <PlanList />}
+    </div>
+  );
+}
+
+function PlanList() {
   const p = useProgress((s) => s);
   const cur = currentDay(p);
   let dayCounter = 0;
   return (
-    <div style={{ maxWidth: 920 }}>
-      <div className="page-title">
-        <h1>Plano de estudos</h1>
-      </div>
-      <p className="text-2">
-        Quatro módulos: os <b>Fundamentos</b> e as três grandes escolas do xadrez — <b>Clássica</b>, <b>Hipermoderna</b> e{' '}
-        <b>Soviética</b>. Estude no seu ritmo: cada "dia" é uma sessão de 15 a 40 minutos. A tela <a href="#/">Hoje</a> sempre mostra o
-        próximo passo, junto com o aquecimento tático e as revisões.
-      </p>
+    <>
       {PLAN.map((m) => (
         <section key={m.id} className="mt">
           <div className={'school-banner ' + m.school}>
@@ -74,6 +109,6 @@ export default function Plan() {
           })}
         </section>
       ))}
-    </div>
+    </>
   );
 }

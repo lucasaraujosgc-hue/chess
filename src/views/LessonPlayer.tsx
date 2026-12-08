@@ -7,7 +7,8 @@ import { checkSquare, destsOf } from '../chess/util';
 import { playSound, soundForMove } from '../board/sounds';
 import type { Badge, Shape } from '../board/Board';
 import { RichText, FigMove, PieceIcon, parseShapes } from '../lib/text';
-import { lessonById, nextPlanItemAfter, planItemHref } from '../content';
+import { lessonById } from '../content';
+import { nextStep } from '../lib/trail';
 import { SCHOOL_NAMES, KIND_NAMES, type Lesson } from '../content/types';
 import { addActivity, getProgress, updateProgress, useProgress } from '../lib/store';
 import { newCard } from '../lib/srs';
@@ -271,7 +272,6 @@ function LessonRun({ lesson }: { lesson: Lesson }) {
     }
 
   const pct = phase === 'complete' ? 100 : Math.round(((idx + (phase === 'solved' || phase === 'show' ? 1 : 0)) / frames.length) * 100);
-  const nextItem = nextPlanItemAfter(lesson.id);
 
   return (
     <div className="study">
@@ -317,7 +317,7 @@ function LessonRun({ lesson }: { lesson: Lesson }) {
         </div>
         <div className="panel-body">
           {phase === 'complete' ? (
-            <Complete lesson={lesson} score={score.current} nextHref={nextItem ? planItemHref(nextItem) : null} />
+            <Complete lesson={lesson} score={score.current} />
           ) : (
             <>
               <div className="coach">
@@ -390,12 +390,12 @@ function LessonRun({ lesson }: { lesson: Lesson }) {
 function Complete({
   lesson,
   score,
-  nextHref,
 }: {
   lesson: Lesson;
   score: { first: number; total: number };
-  nextHref: string | null;
 }) {
+  // o progresso já registra esta lição como concluída: o próximo passo é calculado de novo
+  const next = nextStep(useProgress((s) => s));
   const lines = lesson.lines ?? [];
   return (
     <div className="lesson-complete">
@@ -442,13 +442,13 @@ function Complete({
             Treinar as linhas agora
           </button>
         )}
-        {nextHref && (
-          <button className={'btn btn-block' + (lines.length ? '' : ' btn-primary')} onClick={() => navigate(nextHref)}>
-            Próximo item do plano
+        {next && (
+          <button className={'btn btn-block' + (lines.length ? '' : ' btn-primary')} onClick={() => navigate(next.href)}>
+            Continuar a trilha: {next.title}
           </button>
         )}
-        <button className="btn btn-block btn-ghost" onClick={() => navigate('/')}>
-          Voltar para Hoje
+        <button className="btn btn-block btn-ghost" onClick={() => navigate('/plano')}>
+          Ver a trilha
         </button>
       </div>
     </div>

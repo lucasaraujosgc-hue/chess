@@ -11,7 +11,7 @@ import { api, currentStatus, refreshStatus } from '../lib/api';
 import { navigate } from '../lib/router';
 import type { Badge, Shape } from '../board/Board';
 import { RichText } from '../lib/text';
-import { IconBack, IconBulb, IconRight, IconRefresh } from '../components/Icons';
+import { IconBack, IconBulb, IconFirst, IconLast, IconLeft, IconRight, IconRefresh } from '../components/Icons';
 
 type Uci = { from: string; to: string; promotion?: string };
 interface PZ {
@@ -345,6 +345,19 @@ function PuzzleRun({
   const [badges, setBadges] = useState<Badge[]>([]);
   const [hint, setHint] = useState(0);
   const [delta, setDelta] = useState<number | null>(null);
+  // depois de terminar, dá para rever a solução lance a lance
+  const [reviewAt, setReviewAt] = useState<number | null>(null);
+  const line = useMemo(() => {
+    const c = new Chess(pz.fen);
+    const ms: Move[] = [];
+    try {
+      if (pz.pre) ms.push(c.move(pz.pre));
+      for (const u of pz.solution) ms.push(c.move(u));
+    } catch {
+      /* linha incompleta: revê até onde der */
+    }
+    return ms;
+  }, [pz]);
   const timers = useRef<number[]>([]);
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -484,7 +497,35 @@ function PuzzleRun({
     });
   };
 
-  const chess = useMemo(() => new Chess(fen), [fen]);
+  const solvedNow = state === 'solved' || state === 'failed-solved';
+  const rv = reviewAt ?? line.length;
+  const goReview = (k: number) => {
+    const v = Math.max(0, Math.min(line.length, k));
+    if (v === rv) return;
+    if (v === rv + 1 && line[rv]) playSound(soundForMove(line[rv]));
+    setBadges([]);
+    setReviewAt(v >= line.length ? null : v);
+  };
+  useEffect(() => {
+    if (!solvedNow) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft') goReview(rv - 1);
+      else if (e.key === 'ArrowRight') goReview(rv + 1);
+      else if (e.key === 'Home') goReview(0);
+      else if (e.key === 'End') goReview(line.length);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const shownFen = reviewAt !== null ? (reviewAt === 0 ? pz.fen : line[reviewAt - 1].after) : fen;
+  const shownLast: [string, string] | null =
+    reviewAt !== null ? (reviewAt === 0 ? null : [line[reviewAt - 1].from, line[reviewAt - 1].to]) : last;
+
+  const chess = useMemo(() => new Chess(shownFen), [shownFen]);
   const exp = pz.solution[step];
   const shapes: Shape[] = [];
   if (state === 'play' && exp && hint >= 1) shapes.push({ orig: exp.from, brush: 'green' });
@@ -552,7 +593,29 @@ function PuzzleRun({
         )}
         {pz.origin === 'lichess' && <div className="tiny muted mt">Puzzle {pz.id.slice(3)} · base de puzzles do Lichess (CC0)</div>}
       </div>
-      <div className="panel-foot">
+      <div className="panel-foot" style={{ flexWrap: 'wrap' }}>
+        {solved && line.length > 0 && (
+          <div className="nav-controls" style={{ flex: '1 1 100%' }}>
+            <button className="btn btn-small" onClick={() => goReview(0)} disabled={rv === 0} aria-label="Início" title="Início">
+              <IconFirst width={18} height={18} />
+            </button>
+            <button className="btn btn-small" onClick={() => goReview(rv - 1)} disabled={rv === 0} aria-label="Voltar um lance" title="Voltar um lance (←)">
+              <IconLeft width={18} height={18} />
+            </button>
+            <button
+              className="btn btn-small"
+              onClick={() => goReview(rv + 1)}
+              disabled={rv >= line.length}
+              aria-label="Avançar um lance"
+              title="Avançar um lance (→)"
+            >
+              <IconRight width={18} height={18} />
+            </button>
+            <button className="btn btn-small" onClick={() => goReview(line.length)} disabled={rv >= line.length} aria-label="Fim" title="Fim">
+              <IconLast width={18} height={18} />
+            </button>
+          </div>
+        )}
         {!solved ? (
           <>
             <button className="btn btn-small" onClick={() => setHint(Math.min(2, hint + 1))} disabled={state !== 'play'}>
@@ -578,6 +641,7 @@ function PuzzleRun({
               <button
                 className="btn btn-small"
                 onClick={() => {
+                  setReviewAt(null);
                   setFen(pz.pre ? new Chess(pz.fen).move(pz.pre).after : pz.fen);
                   setStep(0);
                   setState('play');
@@ -601,11 +665,11 @@ function PuzzleRun({
     <div className="study">
       <div>
         <BoardArea
-          fen={fen}
+          fen={shownFen}
           orientation={solverColor === 'w' ? 'white' : 'black'}
           movable={state === 'play' ? (solverColor === 'w' ? 'white' : 'black') : null}
           dests={state === 'play' ? destsOf(chess) : undefined}
-          lastMove={last}
+          lastMove={shownLast}
           check={checkSquare(chess)}
           badges={badges}
           shapes={shapes}
