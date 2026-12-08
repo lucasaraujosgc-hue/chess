@@ -1,0 +1,39 @@
+{
+  "name": "chess-academia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Academia de Xadrez: PWA para estudar aberturas, defesas, meio-jogo, finais, táticas e partidas pelas escolas Clássica, Hipermoderna e Soviética.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "node --no-warnings=ExperimentalWarning --watch server/index.mjs",
+    "build": "node scripts/copy-stockfish.mjs && vite build",
+    "start": "node --no-warnings=ExperimentalWarning server/index.mjs",
+    "openings": "node scripts/build-openings.mjs",
+    "validate": "tsx scripts/validate-content.ts",
+    "verify:engine": "tsx scripts/verify-with-engine.ts",
+    "typecheck": "tsc --noEmit",
+    "import:puzzles": "node --no-warnings=ExperimentalWarning server/import-lichess-puzzles.mjs"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "express": "^5.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "stockfish": "^19.0.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.0",
+    "vite": "^8.0.0"
+  }
+}
