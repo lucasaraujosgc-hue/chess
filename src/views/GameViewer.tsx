@@ -281,19 +281,19 @@ function Viewer({ game }: { game: MasterGame }) {
             </>
           ) : (
             <div className="nav-controls" style={{ flex: 1 }}>
-              <button className="btn btn-small" onClick={() => goTo(0, false)}>
+              <button className="btn btn-small" onClick={() => goTo(0, false)} aria-label="Início">
                 <IconFirst width={18} height={18} />
               </button>
-              <button className="btn btn-small" onClick={prev}>
+              <button className="btn btn-small" onClick={prev} aria-label="Voltar um lance">
                 <IconLeft width={18} height={18} />
               </button>
               <button className={'btn btn-small' + (auto ? ' btn-primary' : '')} onClick={() => setAuto(!auto)} title="Reproduzir">
                 <IconPlay width={18} height={18} />
               </button>
-              <button className="btn btn-small btn-primary" style={{ fontSize: '0.9rem' }} onClick={next}>
+              <button className="btn btn-small btn-primary" style={{ fontSize: '0.9rem' }} onClick={next} aria-label="Avançar um lance">
                 <IconRight width={18} height={18} />
               </button>
-              <button className="btn btn-small" onClick={() => goTo(moves.length, false)}>
+              <button className="btn btn-small" onClick={() => goTo(moves.length, false)} aria-label="Fim">
                 <IconLast width={18} height={18} />
               </button>
             </div>
