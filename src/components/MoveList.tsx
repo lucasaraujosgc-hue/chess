@@ -19,8 +19,21 @@ export function MoveList({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // rola só a caixa da lista de lances, nunca a página
+    // (no celular, rolar a página tirava o tabuleiro da tela a cada lance)
     const el = ref.current?.querySelector('.mv.cur') as HTMLElement | null;
-    el?.scrollIntoView({ block: 'nearest' });
+    if (!el) return;
+    let box = ref.current?.parentElement ?? null;
+    while (box && box !== document.body) {
+      const oy = getComputedStyle(box).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && box.scrollHeight > box.clientHeight) break;
+      box = box.parentElement;
+    }
+    if (!box || box === document.body) return;
+    const b = box.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop -= b.top - r.top;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
   }, [ply]);
   const rows: { num: number; w?: number; b?: number }[] = [];
   let i = 0;
